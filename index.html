@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text to JSONL Converter</title>
+  <meta name="description" content="Convert .txt / .md chat logs into training-ready JSONL entirely in your browser." />
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --surface: #ffffff;
+      --surface-subtle: #f1f3f9;
+      --border: #dfe3ee;
+      --border-strong: #c6cde0;
+      --text: #1c2233;
+      --text-muted: #5d667e;
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --accent-soft: #eef0ff;
+      --user-bg: #eef2ff;
+      --user-border: #c7d2fe;
+      --user-badge: #4338ca;
+      --assistant-bg: #f3f4f6;
+      --assistant-border: #d8dce6;
+      --assistant-badge: #0f766e;
+      --warn-bg: #fff8e6;
+      --warn-border: #f5d07a;
+      --warn-text: #855800;
+      --danger: #dc2626;
+      --success: #15803d;
+      --code-bg: #f8fafc;
+      --shadow: 0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.04);
+      --radius: 12px;
+      --radius-sm: 8px;
+      color-scheme: light;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1219;
+        --surface: #171c27;
+        --surface-subtle: #1e2533;
+        --border: #2b3446;
+        --border-strong: #3d485f;
+        --text: #eef1f7;
+        --text-muted: #9aa5be;
+        --accent: #818cf8;
+        --accent-hover: #6366f1;
+        --accent-soft: rgba(129, 140, 248, 0.14);
+        --user-bg: rgba(99, 102, 241, 0.16);
+        --user-border: rgba(129, 140, 248, 0.42);
+        --user-badge: #a5b4fc;
+        --assistant-bg: rgba(148, 163, 184, 0.1);
+        --assistant-border: rgba(148, 163, 184, 0.28);
+        --assistant-badge: #5eead4;
+        --warn-bg: rgba(245, 158, 11, 0.12);
+        --warn-border: rgba(245, 158, 11, 0.4);
+        --warn-text: #fcd34d;
+        --danger: #f87171;
+        --success: #4ade80;
+        --code-bg: #0d1118;
+        --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+        color-scheme: dark;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 16px 64px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .title-group h1 {
+      margin: 0 0 4px;
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .privacy-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 3px 10px;
+      font-size: 0.78rem;
+      color: var(--success);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.02rem;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* Buttons */
+    button, .file-btn {
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 550;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.05s ease;
+      white-space: nowrap;
+    }
+
+    button:hover, .file-btn:hover {
+      background: var(--surface-subtle);
+      border-color: var(--border-strong);
+    }
+
+    button:active, .file-btn:active {
+      transform: translateY(1px);
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    button.ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+      padding: 4px 8px;
+    }
+
+    button.ghost:hover {
+      background: var(--surface-subtle);
+      color: var(--text);
+    }
+
+    button.sm {
+      font-size: 0.78rem;
+      padding: 4px 9px;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .lang-btn {
+      font-weight: 650;
+      padding: 6px 12px;
+      border-color: var(--border-strong);
+    }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 20px 16px;
+      text-align: center;
+      background: var(--surface-subtle);
+      transition: border-color 0.15s ease, background 0.15s ease;
+      margin-bottom: 12px;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .dropzone-text {
+      margin: 0 0 8px;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .file-input {
+      display: none;
+    }
+
+    .file-name {
+      font-size: 0.8rem;
+      color: var(--accent);
+      margin-top: 6px;
+      min-height: 1.1em;
+    }
+
+    /* Inputs */
+    label.field-label {
+      display: block;
+      font-size: 0.83rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: var(--text);
+    }
+
+    .field-hint {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    textarea, input[type="text"], select {
+      width: 100%;
+      font: inherit;
+      font-size: 0.9rem;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    textarea:focus, input[type="text"]:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    textarea.source-input {
+      min-height: 180px;
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+
+    textarea.system-input {
+      min-height: 70px;
+      resize: vertical;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .options-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .inline-field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+    }
+
+    .inline-field select {
+      width: auto;
+      padding: 5px 10px;
+      font-size: 0.84rem;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.84rem;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Banner */
+    .banner {
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 0.83rem;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .banner.warn {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .banner.info {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    /* Preview & Chapters */
+    .chapter-block {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+
+    .chapter-header {
+      background: var(--surface-subtle);
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .chapter-title {
+      font-weight: 650;
+      font-size: 0.88rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .chapter-meta {
+      font-size: 0.78rem;
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
+    .chapter-memo-box {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .chapter-memo-box textarea {
+      min-height: 54px;
+      font-size: 0.82rem;
+      padding: 7px 9px;
+      resize: vertical;
+    }
+
+    .bubble-list {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bubble-list.plain {
+      padding: 0;
+    }
+
+    .bubble-row {
+      display: flex;
+      width: 100%;
+    }
+
+    .bubble-row.user {
+      justify-content: flex-end;
+    }
+
+    .bubble-row.assistant {
+      justify-content: flex-start;
+    }
+
+    .bubble {
+      max-width: 82%;
+      border-radius: 12px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: transform 0.08s ease, border-color 0.15s ease, opacity 0.15s ease;
+      position: relative;
+      user-select: text;
+    }
+
+    .bubble:hover {
+      border-color: var(--accent);
+    }
+
+    .bubble-row.user .bubble {
+      background: var(--user-bg);
+      border-color: var(--user-border);
+      border-bottom-right-radius: 4px;
+    }
+
+    .bubble-row.assistant .bubble {
+      background: var(--assistant-bg);
+      border-color: var(--assistant-border);
+      border-bottom-left-radius: 4px;
+    }
+
+    .bubble.excluded {
+      opacity: 0.5;
+      border-style: dashed;
+    }
+
+    .bubble-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 4px;
+    }
+
+    .role-badge {
+      font-size: 0.73rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .bubble-row.user .role-badge {
+      color: var(--user-badge);
+    }
+
+    .bubble-row.assistant .role-badge {
+      color: var(--assistant-badge);
+    }
+
+    .excluded-tag {
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border: 1px solid var(--warn-border);
+    }
+
+    .bubble-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .bubble-action-btn {
+      font-size: 0.7rem;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .bubble-action-btn:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .bubble-content {
+      font-size: 0.88rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 32px 16px;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    /* Output */
+    .stats-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .stat-pill {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 10px;
+    }
+
+    .output-pre {
+      margin: 0;
+      padding: 12px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      max-height: 300px;
+      overflow: auto;
+      white-space: pre;
+      color: var(--text);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      background: var(--text);
+      color: var(--bg);
+      padding: 9px 15px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 550;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 100;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    footer {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 24px;
+    }
+
+    @media (max-width: 720px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+      .bubble {
+        max-width: 94%;
+      }
+      .container {
+        padding: 14px 12px 48px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1 data-i18n="title">テキスト → JSONL 変換ツール</h1>
+        <p class="subtitle" data-i18n="subtitle">.txt / .md の会話ログを、学習データ用 JSONL（user 始まり）にブラウザ内で変換・ダウンロードできます。</p>
+        <div class="privacy-badge">
+          <span>🔒</span>
+          <span data-i18n="privacyBadge">サーバー送信なし・ブラウザ内完結</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="langToggle" class="lang-btn" type="button">EN</button>
+      </div>
+    </header>
+
+    <!-- Step 1: Input -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title"><span class="step-num">1</span> <span data-i18n="step1Title">テキストを読み込む / 貼り付ける</span></h2>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button id="sampleBtn" class="sm" type="button" data-i18n="sampleBtn">サンプルを読み込む</button>
+          <button id="clearBtn" class="sm ghost" type="button" data-i18n="clearBtn">クリア</button>
+        </div>
+      </div>
+
+      <div id="dropzone" class="dropzone">
+        <p class="dropzone-text" data-i18n="dropText">.txt / .md ファイルをここにドラッグ＆ドロップ</p>
+        <label class="file-btn" for="fileInput" data-i18n="selectFile">ファイルを選択</label>
+        <input id="fileInput" class="file-input" type="file" accept=".txt,.md,text/plain,text/markdown" />
+        <div id="fileName" class="file-name"></div>
+      </div>
+
+      <label class="field-label" for="sourceText" data-i18n="pasteLabel">またはテキストを直接貼り付け</label>
+      <textarea id="sourceText" class="source-input" data-i18n-placeholder="pastePlaceholder" placeholder="user: こんにちは&#10;assistant: こんにちは！何かお手伝いできますか？"></textarea>
+
+      <div class="grid-2" style="margin-top: 14px;">
+        <div>
+          <label class="field-label" for="userLabels" data-i18n="userLabelsTitle">user 判定ラベル（カンマ区切り）</label>
+          <input id="userLabels" type="text" value="user:, Q:, You:, ユーザー:, 私:" />
+        </div>
+        <div>
+          <label class="field-label" for="assistantLabels" data-i18n="assistantLabelsTitle">assistant 判定ラベル（カンマ区切り）</label>
+          <input id="assistantLabels" type="text" value="assistant:, A:, AI:, アシスタント:" />
+        </div>
+      </div>
+      <div class="field-hint" data-i18n="labelsHint">大文字・小文字は区別しません。Markdown の **user:** 形式にも対応しています。</div>
+
+      <div class="options-row">
+        <div class="inline-field">
+          <label for="fallbackMode" data-i18n="fallbackLabel">ラベルがない場合の区切り:</label>
+          <select id="fallbackMode">
+            <option value="blank" data-i18n="fallbackBlank">空行区切り（交互）</option>
+            <option value="line" data-i18n="fallbackLine">1行ごと（交互）</option>
+          </select>
+        </div>
+        <label class="checkbox-label">
+          <input id="forceUserStart" type="checkbox" checked />
+          <span data-i18n="forceUserStart">最初が user になるよう先頭の assistant を出力から除外</span>
+        </label>
+        <label class="checkbox-label">
+          <input id="chapterToggle" type="checkbox" checked />
+          <span data-i18n="chapterToggle">10ターンごとにチャプター表示</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Step 2: System prompt (optional) -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title"><span class="step-num">2</span> <span data-i18n="step2Title">system プロンプト（任意）</span></h2>
+      </div>
+      <textarea id="systemPrompt" class="system-input" data-i18n-placeholder="systemPlaceholder" placeholder="空欄なら JSONL 出力に含めません。"></textarea>
+    </section>
+
+    <!-- Step 3: Preview -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title"><span class="step-num">3</span> <span data-i18n="step3Title">プレビュー・役割の調整</span></h2>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          <button id="copyAllMemosBtn" class="sm" type="button" style="display:none;" data-i18n="copyAllMemos">要約メモをまとめてコピー</button>
+          <button id="reparseBtn" class="sm ghost" type="button" data-i18n="reparseBtn">自動判定をやり直す</button>
+        </div>
+      </div>
+
+      <div id="previewInfo" class="banner info" style="display:none;">
+        <span data-i18n="previewHint">吹き出しをクリックすると user ⇄ assistant を反転できます。ズレた位置から先は「以降を反転」が便利です。</span>
+      </div>
+      <div id="startWarning" class="banner warn" style="display:none;">
+        <span id="startWarningText"></span>
+        <button id="flipFirstBtn" class="sm" type="button" data-i18n="flipFirstBtn">先頭を user に反転</button>
+      </div>
+
+      <div id="previewContainer">
+        <div class="empty-state" data-i18n="emptyPreview">テキストを読み込むか貼り付けると、ここに吹き出しプレビューが表示されます。</div>
+      </div>
+    </section>
+
+    <!-- Step 4: Output -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title"><span class="step-num">4</span> <span data-i18n="step4Title">JSONL 出力</span></h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <select id="outputMode" style="width:auto; padding:5px 10px; font-size:0.83rem;">
+            <option value="conversation" data-i18n="outConversation">1会話を1行</option>
+            <option value="turn" data-i18n="outTurn">1ターンごとに1行</option>
+            <option value="chapter" data-i18n="outChapter">チャプター（10ターン）ごとに1行</option>
+          </select>
+          <button id="copyJsonlBtn" type="button" disabled data-i18n="copyJsonl">JSONL をコピー</button>
+          <button id="downloadBtn" class="primary" type="button" disabled data-i18n="downloadBtn">dataset.jsonl をダウンロード</button>
+        </div>
+      </div>
+
+      <div id="statsBar" class="stats-bar"></div>
+      <pre id="outputPreview" class="output-pre"></pre>
+    </section>
+
+    <footer data-i18n="footerText">すべての処理はこのブラウザ内で行われ、データが外部に送信されることはありません。</footer>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (() => {
+      const I18N = {
+        ja: {
+          docTitle: 'テキスト → JSONL 変換ツール',
+          title: 'テキスト → JSONL 変換ツール',
+          subtitle: '.txt / .md の会話ログを、学習データ用 JSONL（user 始まり）にブラウザ内で変換・ダウンロードできます。',
+          privacyBadge: 'サーバー送信なし・ブラウザ内完結',
+          langSwitch: 'EN',
+          step1Title: 'テキストを読み込む / 貼り付ける',
+          sampleBtn: 'サンプルを読み込む',
+          clearBtn: 'クリア',
+          dropText: '.txt / .md ファイルをここにドラッグ＆ドロップ',
+          selectFile: 'ファイルを選択',
+          pasteLabel: 'またはテキストを直接貼り付け',
+          pastePlaceholder: 'user: こんにちは\nassistant: こんにちは！何かお手伝いできますか？',
+          userLabelsTitle: 'user 判定ラベル（カンマ区切り）',
+          assistantLabelsTitle: 'assistant 判定ラベル（カンマ区切り）',
+          labelsHint: '大文字・小文字は区別しません。Markdown の **user:** 形式にも対応しています。',
+          fallbackLabel: 'ラベルがない場合の区切り:',
+          fallbackBlank: '空行区切り（交互）',
+          fallbackLine: '1行ごと（交互）',
+          forceUserStart: '最初が user になるよう先頭の assistant を出力から除外',
+          chapterToggle: '10ターンごとにチャプター表示',
+          step2Title: 'system プロンプト（任意）',
+          systemPlaceholder: '空欄なら JSONL 出力に含めません。',
+          step3Title: 'プレビュー・役割の調整',
+          copyAllMemos: '要約メモをまとめてコピー',
+          reparseBtn: '自動判定をやり直す',
+          previewHint: '吹き出しをクリックすると user ⇄ assistant を反転できます。ズレた位置から先は「以降を反転」が便利です。',
+          flipFirstBtn: '先頭を user に反転',
+          emptyPreview: 'テキストを読み込むか貼り付けると、ここに吹き出しプレビューが表示されます。',
+          step4Title: 'JSONL 出力',
+          outConversation: '1会話を1行',
+          outTurn: '1ターンごとに1行',
+          outChapter: 'チャプター（10ターン）ごとに1行',
+          copyJsonl: 'JSONL をコピー',
+          downloadBtn: 'dataset.jsonl をダウンロード',
+          footerText: 'すべての処理はこのブラウザ内で行われ、データが外部に送信されることはありません。',
+          flipFromHere: '以降を反転',
+          deleteMsg: '削除',
+          excludedBadge: '出力除外',
+          chapterLabel: (n) => `チャプター ${n}`,
+          chapterMeta: (tStart, tEnd, msgCount) => `ターン ${tStart}–${tEnd}（${msgCount} 発言）`,
+          copySummaryBtn: '要約プロンプト＋ログをコピー',
+          memoPlaceholder: 'このチャプターの要約メモを貼り付けて残せます（任意）',
+          startWarnExcluded: (n) => `先頭の ${n} 件が assistant のため、JSONL 出力からは除外されます。`,
+          startWarnNotExcluded: '先頭が assistant から始まっています。必要に応じてクリックして user に反転してください。',
+          modeDetected: 'ラベル自動判定',
+          modeFallbackBlank: '空行区切り（交互）',
+          modeFallbackLine: '1行ごと（交互）',
+          statMode: (m) => `判定: ${m}`,
+          statMsgs: (n) => `発言: ${n}`,
+          statTurns: (n) => `ターン: ${n}`,
+          statChapters: (n) => `チャプター: ${n}`,
+          statLines: (n) => `出力行数: ${n}`,
+          loadedFile: (name) => `読み込み済み: ${name}`,
+          invalidFile: '.txt または .md ファイルを選択してください。',
+          toastCopiedJsonl: 'JSONL をコピーしました',
+          toastCopiedSummary: (n) => `チャプター ${n} の要約プロンプト＋ログをコピーしました`,
+          toastCopiedMemos: '要約メモをまとめてコピーしました',
+          toastNoMemos: 'コピーできる要約メモがありません',
+          toastDownloaded: 'dataset.jsonl をダウンロードしました',
+          toastSampleLoaded: 'サンプルを読み込みました',
+          toastReparsed: '自動判定をやり直しました',
+          summaryPrompt: (n, log) =>
+            `以下の会話ログ（チャプター ${n}）を、後で文脈を振り返りやすいように簡潔に要約してください。\n・主な話題\n・決定事項や重要なポイント\n・次につながりそうな点（あれば）\n\n---\n${log}\n---`,
+          sampleText: `user: GitHub Pages で公開できるシンプルな静的ツールを作りたいです。
+assistant: いいですね！HTML 1枚に CSS と JavaScript をまとめれば、ビルド手順なしでそのまま公開できます。
+
+user: サーバーにデータを送りたくないのですが可能ですか？
+assistant: はい、File API と Blob を使えば、ファイルの読み込みも JSONL のダウンロードもすべてブラウザ内で完結できます。
+
+Q: 役割の判定はどうすると便利ですか？
+A: user: や Q: のようなラベルで自動判定しつつ、プレビュー上でクリックして反転できるようにすると調整が楽です。
+
+Q: system プロンプトが不要なときは？
+A: 入力欄が空のときは messages 配列に含めない仕様にしておけばOKです。`,
+        },
+        en: {
+          docTitle: 'Text to JSONL Converter',
+          title: 'Text to JSONL Converter',
+          subtitle: 'Convert .txt / .md chat logs into training-ready JSONL (starting with user) directly in your browser.',
+          privacyBadge: '100% client-side · No server uploads',
+          langSwitch: 'JP',
+          step1Title: 'Load or paste text',
+          sampleBtn: 'Load sample',
+          clearBtn: 'Clear',
+          dropText: 'Drag & drop a .txt / .md file here',
+          selectFile: 'Choose file',
+          pasteLabel: 'Or paste text directly',
+          pastePlaceholder: 'user: Hello\nassistant: Hi! How can I help you?',
+          userLabelsTitle: 'user role labels (comma-separated)',
+          assistantLabelsTitle: 'assistant role labels (comma-separated)',
+          labelsHint: 'Case-insensitive. Markdown styles like **user:** are also supported.',
+          fallbackLabel: 'Fallback split when no labels match:',
+          fallbackBlank: 'Blank line (alternating)',
+          fallbackLine: 'Line by line (alternating)',
+          forceUserStart: 'Exclude leading assistant messages so output starts with user',
+          chapterToggle: 'Group into 10-turn chapters',
+          step2Title: 'system prompt (optional)',
+          systemPlaceholder: 'Leave blank to omit from the JSONL output.',
+          step3Title: 'Preview & adjust roles',
+          copyAllMemos: 'Copy all memos',
+          reparseBtn: 'Re-run auto-detect',
+          previewHint: 'Click any bubble to toggle user ⇄ assistant. Use "Flip from here" if subsequent turns are shifted.',
+          flipFirstBtn: 'Flip first to user',
+          emptyPreview: 'Load or paste text above to see the bubble preview here.',
+          step4Title: 'JSONL output',
+          outConversation: '1 line per conversation',
+          outTurn: '1 line per turn',
+          outChapter: '1 line per chapter (10 turns)',
+          copyJsonl: 'Copy JSONL',
+          downloadBtn: 'Download dataset.jsonl',
+          footerText: 'All processing happens locally in your browser. Nothing is ever sent to a server.',
+          flipFromHere: 'Flip from here',
+          deleteMsg: 'Delete',
+          excludedBadge: 'Excluded',
+          chapterLabel: (n) => `Chapter ${n}`,
+          chapterMeta: (tStart, tEnd, msgCount) => `Turns ${tStart}–${tEnd} (${msgCount} msgs)`,
+          copySummaryBtn: 'Copy summary prompt + log',
+          memoPlaceholder: 'Optional: paste or keep your summary memo for this chapter',
+          startWarnExcluded: (n) => `The first ${n} message(s) are assistant and will be excluded from JSONL output.`,
+          startWarnNotExcluded: 'The log starts with assistant. Click the bubble if you want to flip it to user.',
+          modeDetected: 'Label auto-detect',
+          modeFallbackBlank: 'Blank line (alternating)',
+          modeFallbackLine: 'Line by line (alternating)',
+          statMode: (m) => `Mode: ${m}`,
+          statMsgs: (n) => `Messages: ${n}`,
+          statTurns: (n) => `Turns: ${n}`,
+          statChapters: (n) => `Chapters: ${n}`,
+          statLines: (n) => `Output lines: ${n}`,
+          loadedFile: (name) => `Loaded: ${name}`,
+          invalidFile: 'Please select a .txt or .md file.',
+          toastCopiedJsonl: 'Copied JSONL to clipboard',
+          toastCopiedSummary: (n) => `Copied summary prompt + log for Chapter ${n}`,
+          toastCopiedMemos: 'Copied all summary memos',
+          toastNoMemos: 'No summary memos to copy',
+          toastDownloaded: 'Downloaded dataset.jsonl',
+          toastSampleLoaded: 'Sample loaded',
+          toastReparsed: 'Re-ran auto-detection',
+          summaryPrompt: (n, log) =>
+            `Please summarize the following chat log (Chapter ${n}) concisely so the context is easy to review later:\n- Main topics\n- Key decisions or takeaways\n- Open follow-ups (if any)\n\n---\n${log}\n---`,
+          sampleText: `user: I want to build a simple static tool for GitHub Pages.
+assistant: Great idea! Putting HTML, CSS, and JS in a single file lets you publish without any build step.
+
+user: Can it work without sending data to a server?
+assistant: Yes! With the File API and Blob, reading files and downloading JSONL happen entirely in the browser.
+
+Q: How should role detection work?
+A: Auto-detect labels like user: or Q:, and let users click bubbles in the preview to flip roles anytime.
+
+Q: What if I don't need a system prompt?
+A: Simply leave the system prompt blank and it will be omitted from the messages array.`,
+        }
+      };
+
+      let lang = 'ja';
+      try {
+        const saved = localStorage.getItem('txt2jsonl_lang');
+        if (saved === 'ja' || saved === 'en') lang = saved;
+      } catch (_) {}
+
+      let messages = []; // { id, role: 'user'|'assistant', content }
+      let parseMode = 'label'; // 'label' | 'blank' | 'line'
+      let chapterMemos = {}; // { [chapterIndex]: string }
+      let currentFileName = '';
+      let nextId = 1;
+      let toastTimer = null;
+
+      const el = (id) => document.getElementById(id);
+
+      const dropzone = el('dropzone');
+      const fileInput = el('fileInput');
+      const fileNameEl = el('fileName');
+      const sourceText = el('sourceText');
+      const userLabelsInput = el('userLabels');
+      const assistantLabelsInput = el('assistantLabels');
+      const fallbackMode = el('fallbackMode');
+      const forceUserStart = el('forceUserStart');
+      const chapterToggle = el('chapterToggle');
+      const systemPrompt = el('systemPrompt');
+      const previewInfo = el('previewInfo');
+      const startWarning = el('startWarning');
+      const startWarningText = el('startWarningText');
+      const flipFirstBtn = el('flipFirstBtn');
+      const previewContainer = el('previewContainer');
+      const copyAllMemosBtn = el('copyAllMemosBtn');
+      const outputMode = el('outputMode');
+      const statsBar = el('statsBar');
+      const outputPreview = el('outputPreview');
+      const copyJsonlBtn = el('copyJsonlBtn');
+      const downloadBtn = el('downloadBtn');
+      const toastEl = el('toast');
+
+      function t(key, ...args) {
+        const val = I18N[lang][key];
+        return typeof val === 'function' ? val(...args) : val;
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      }
+
+      function applyLanguage() {
+        document.documentElement.lang = lang;
+        document.title = t('docTitle');
+        el('langToggle').textContent = t('langSwitch');
+
+        document.querySelectorAll('[data-i18n]').forEach((node) => {
+          const key = node.getAttribute('data-i18n');
+          if (I18N[lang][key] !== undefined && typeof I18N[lang][key] === 'string') {
+            node.textContent = I18N[lang][key];
+          }
+        });
+        document.querySelectorAll('[data-i18n-placeholder]').forEach((node) => {
+          const key = node.getAttribute('data-i18n-placeholder');
+          if (I18N[lang][key] !== undefined) {
+            node.placeholder = I18N[lang][key];
+          }
+        });
+
+        fileNameEl.textContent = currentFileName ? t('loadedFile', currentFileName) : '';
+        render();
+      }
+
+      function parseLabels(raw) {
+        return raw
+          .split(/[,、]/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .sort((a, b) => b.length - a.length); // longest match first
+      }
+
+      function escapeRegex(str) {
+        return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }
+
+      function matchRoleLabel(line, userLabels, assistantLabels) {
+        // Strip optional leading markdown bullet/heading/blockquote
+        const stripped = line.replace(/^\s*(?:#{1,6}\s+|[-*]\s+|>\s*)?/, '');
+        const tryMatch = (labels, role) => {
+          for (const lbl of labels) {
+            const cleanLbl = lbl.trim();
+            const esc = escapeRegex(cleanLbl);
+            // Match optional wrapping **...** or __...__
+            const re = new RegExp(`^(\\*\\*|__)?${esc}(\\*\\*|__)?\\s*(.*)$`, 'i');
+            const m = stripped.match(re);
+            if (m) {
+              // Avoid matching a colon-less label as a prefix of a normal word (e.g., "User" in "Useful")
+              const endsWithPunct = /[:：]$/.test(cleanLbl);
+              if (!endsWithPunct && m[3] && !/^[\s:：]/.test(stripped.slice((m[1] || '').length + cleanLbl.length + (m[2] || '').length))) {
+                continue;
+              }
+              return { role, content: m[3].trimStart() };
+            }
+          }
+          return null;
+        };
+
+        return tryMatch(userLabels, 'user') || tryMatch(assistantLabels, 'assistant');
+      }
+
+      function parseSource() {
+        const text = sourceText.value.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        if (!text.trim()) {
+          messages = [];
+          parseMode = 'label';
+          return;
+        }
+
+        const userLabels = parseLabels(userLabelsInput.value);
+        const assistantLabels = parseLabels(assistantLabelsInput.value);
+        const lines = text.split('\n');
+
+        let hasAnyLabel = false;
+        const labeled = [];
+        let current = null;
+
+        for (const line of lines) {
+          const hit = matchRoleLabel(line, userLabels, assistantLabels);
+          if (hit) {
+            hasAnyLabel = true;
+            if (current) {
+              current.content = current.content.trim();
+              labeled.push(current);
+            }
+            current = { id: nextId++, role: hit.role, content: hit.content };
+          } else if (current) {
+            current.content += '\n' + line;
+          } else if (line.trim()) {
+            // Text before the very first label: preserve as user
+            current = { id: nextId++, role: 'user', content: line };
+          }
+        }
+        if (current) {
+          current.content = current.content.trim();
+          labeled.push(current);
+        }
+
+        if (hasAnyLabel) {
+          messages = labeled.filter((m) => m.content.length > 0);
+          parseMode = 'label';
+          return;
+        }
+
+        // Fallback: no labels matched
+        const mode = fallbackMode.value;
+        parseMode = mode;
+        const chunks = mode === 'blank'
+          ? text.trim().split(/\n\s*\n+/).map((s) => s.trim()).filter(Boolean)
+          : lines.map((s) => s.trim()).filter(Boolean);
+
+        messages = chunks.map((content, idx) => ({
+          id: nextId++,
+          role: idx % 2 === 0 ? 'user' : 'assistant',
+          content
+        }));
+      }
+
+      function getLeadingExcludedCount() {
+        if (!forceUserStart.checked) return 0;
+        let count = 0;
+        for (const m of messages) {
+          if (m.role === 'assistant') count++;
+          else break;
+        }
+        return count;
+      }
+
+      function buildChapters(msgs) {
+        // Assign each message a turn number (1-indexed).
+        // A new turn starts at each 'user' message (after the first message in the turn).
+        const turns = [];
+        let currentTurn = [];
+
+        for (const m of msgs) {
+          if (m.role === 'user' && currentTurn.length > 0) {
+            turns.push(currentTurn);
+            currentTurn = [m];
+          } else {
+            currentTurn.push(m);
+            // Edge case: if there are only assistant messages, split every 2 messages as a turn
+            if (currentTurn.every((x) => x.role === 'assistant') && currentTurn.length >= 2) {
+              turns.push(currentTurn);
+              currentTurn = [];
+            }
+          }
+        }
+        if (currentTurn.length > 0) turns.push(currentTurn);
+
+        const chapters = [];
+        const TURN_SIZE = 10;
+        for (let i = 0; i < turns.length; i += TURN_SIZE) {
+          const slice = turns.slice(i, i + TURN_SIZE);
+          chapters.push({
+            index: chapters.length + 1,
+            turnStart: i + 1,
+            turnEnd: i + slice.length,
+            turns: slice,
+            messages: slice.flat()
+          });
+        }
+        return { turns, chapters };
+      }
+
+      function buildJsonl(chapters, turns) {
+        const excluded = getLeadingExcludedCount();
+        const activeMessages = messages.slice(excluded);
+        if (activeMessages.length === 0) return { text: '', lineCount: 0 };
+
+        const sys = systemPrompt.value.trim();
+        const sysObj = sys ? { role: 'system', content: sys } : null;
+        const fmt = (m) => ({ role: m.role, content: m.content });
+
+        let lines = [];
+        if (outputMode.value === 'conversation') {
+          const arr = sysObj ? [sysObj, ...activeMessages.map(fmt)] : activeMessages.map(fmt);
+          lines.push(JSON.stringify({ messages: arr }));
+        } else if (outputMode.value === 'turn') {
+          const activeData = buildChapters(activeMessages);
+          for (const turn of activeData.turns) {
+            const arr = sysObj ? [sysObj, ...turn.map(fmt)] : turn.map(fmt);
+            lines.push(JSON.stringify({ messages: arr }));
+          }
+        } else {
+          const activeData = buildChapters(activeMessages);
+          for (const ch of activeData.chapters) {
+            const arr = sysObj ? [sysObj, ...ch.messages.map(fmt)] : ch.messages.map(fmt);
+            lines.push(JSON.stringify({ messages: arr }));
+          }
+        }
+
+        return { text: lines.join('\n'), lineCount: lines.length };
+      }
+
+      function createBubbleElement(msg, globalIndex, isExcluded) {
+        const row = document.createElement('div');
+        row.className = `bubble-row ${msg.role}`;
+
+        const bubble = document.createElement('div');
+        bubble.className = `bubble${isExcluded ? ' excluded' : ''}`;
+        bubble.title = t('previewHint');
+
+        bubble.addEventListener('click', () => {
+          msg.role = msg.role === 'user' ? 'assistant' : 'user';
+          render();
+        });
+
+        const top = document.createElement('div');
+        top.className = 'bubble-top';
+
+        const left = document.createElement('div');
+        left.style.display = 'flex';
+        left.style.alignItems = 'center';
+        left.style.gap = '6px';
+
+        const badge = document.createElement('span');
+        badge.className = 'role-badge';
+        badge.textContent = `#${globalIndex + 1} ${msg.role}`;
+        left.appendChild(badge);
+
+        if (isExcluded) {
+          const exTag = document.createElement('span');
+          exTag.className = 'excluded-tag';
+          exTag.textContent = t('excludedBadge');
+          left.appendChild(exTag);
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'bubble-actions';
+
+        const flipBtn = document.createElement('button');
+        flipBtn.type = 'button';
+        flipBtn.className = 'bubble-action-btn';
+        flipBtn.textContent = t('flipFromHere');
+        flipBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          for (let i = globalIndex; i < messages.length; i++) {
+            messages[i].role = messages[i].role === 'user' ? 'assistant' : 'user';
+          }
+          render();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'bubble-action-btn';
+        delBtn.textContent = '×';
+        delBtn.title = t('deleteMsg');
+        delBtn.setAttribute('aria-label', t('deleteMsg'));
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          messages.splice(globalIndex, 1);
+          render();
+        });
+
+        actions.appendChild(flipBtn);
+        actions.appendChild(delBtn);
+
+        top.appendChild(left);
+        top.appendChild(actions);
+
+        const content = document.createElement('div');
+        content.className = 'bubble-content';
+        content.textContent = msg.content;
+
+        bubble.appendChild(top);
+        bubble.appendChild(content);
+        row.appendChild(bubble);
+        return row;
+      }
+
+      async function copyText(text, successMsg) {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(successMsg);
+        } catch (_) {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            showToast(successMsg);
+          } finally {
+            document.body.removeChild(ta);
+          }
+        }
+      }
+
+      function render() {
+        previewContainer.innerHTML = '';
+
+        if (messages.length === 0) {
+          previewInfo.style.display = 'none';
+          startWarning.style.display = 'none';
+          copyAllMemosBtn.style.display = 'none';
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = t('emptyPreview');
+          previewContainer.appendChild(empty);
+
+          statsBar.innerHTML = '';
+          outputPreview.textContent = '';
+          copyJsonlBtn.disabled = true;
+          downloadBtn.disabled = true;
+          return;
+        }
+
+        previewInfo.style.display = 'flex';
+
+        const excludedCount = getLeadingExcludedCount();
+        if (messages[0].role === 'assistant') {
+          startWarning.style.display = 'flex';
+          startWarningText.textContent = forceUserStart.checked
+            ? t('startWarnExcluded', excludedCount)
+            : t('startWarnNotExcluded');
+        } else {
+          startWarning.style.display = 'none';
+        }
+
+        const { turns, chapters } = buildChapters(messages);
+        const idToGlobal = new Map(messages.map((m, idx) => [m.id, idx]));
+
+        if (chapterToggle.checked) {
+          copyAllMemosBtn.style.display = 'inline-flex';
+          for (const ch of chapters) {
+            const block = document.createElement('div');
+            block.className = 'chapter-block';
+
+            const header = document.createElement('div');
+            header.className = 'chapter-header';
+
+            const title = document.createElement('div');
+            title.className = 'chapter-title';
+            title.textContent = t('chapterLabel', ch.index);
+
+            const meta = document.createElement('span');
+            meta.className = 'chapter-meta';
+            meta.textContent = t('chapterMeta', ch.turnStart, ch.turnEnd, ch.messages.length);
+            title.appendChild(meta);
+
+            const copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = 'sm';
+            copyBtn.textContent = t('copySummaryBtn');
+            copyBtn.addEventListener('click', () => {
+              const log = ch.messages.map((m) => `${m.role}: ${m.content}`).join('\n\n');
+              copyText(t('summaryPrompt', ch.index, log), t('toastCopiedSummary', ch.index));
+            });
+
+            header.appendChild(title);
+            header.appendChild(copyBtn);
+
+            const memoBox = document.createElement('div');
+            memoBox.className = 'chapter-memo-box';
+            const memoTa = document.createElement('textarea');
+            memoTa.placeholder = t('memoPlaceholder');
+            memoTa.value = chapterMemos[ch.index] || '';
+            memoTa.addEventListener('input', () => {
+              chapterMemos[ch.index] = memoTa.value;
+            });
+            memoBox.appendChild(memoTa);
+
+            const list = document.createElement('div');
+            list.className = 'bubble-list';
+            for (const msg of ch.messages) {
+              const gIdx = idToGlobal.get(msg.id);
+              list.appendChild(createBubbleElement(msg, gIdx, gIdx < excludedCount));
+            }
+
+            block.appendChild(header);
+            block.appendChild(memoBox);
+            block.appendChild(list);
+            previewContainer.appendChild(block);
+          }
+        } else {
+          copyAllMemosBtn.style.display = 'none';
+          const list = document.createElement('div');
+          list.className = 'bubble-list plain';
+          messages.forEach((msg, idx) => {
+            list.appendChild(createBubbleElement(msg, idx, idx < excludedCount));
+          });
+          previewContainer.appendChild(list);
+        }
+
+        // JSONL output
+        const { text: jsonl, lineCount } = buildJsonl(chapters, turns);
+        outputPreview.textContent = jsonl;
+        const hasOutput = lineCount > 0;
+        copyJsonlBtn.disabled = !hasOutput;
+        downloadBtn.disabled = !hasOutput;
+
+        const modeName = parseMode === 'label'
+          ? t('modeDetected')
+          : parseMode === 'blank'
+            ? t('modeFallbackBlank')
+            : t('modeFallbackLine');
+
+        statsBar.innerHTML = '';
+        [
+          t('statMode', modeName),
+          t('statMsgs', messages.length),
+          t('statTurns', turns.length),
+          t('statChapters', chapters.length),
+          t('statLines', lineCount)
+        ].forEach((label) => {
+          const pill = document.createElement('span');
+          pill.className = 'stat-pill';
+          pill.textContent = label;
+          statsBar.appendChild(pill);
+        });
+      }
+
+      async function handleFile(file) {
+        if (!file) return;
+        const nameLower = file.name.toLowerCase();
+        if (!nameLower.endsWith('.txt') && !nameLower.endsWith('.md') && !file.type.startsWith('text/')) {
+          showToast(t('invalidFile'));
+          return;
+        }
+        const text = await file.text();
+        currentFileName = file.name;
+        fileNameEl.textContent = t('loadedFile', file.name);
+        sourceText.value = text;
+        chapterMemos = {};
+        parseSource();
+        render();
+      }
+
+      // Events
+      el('langToggle').addEventListener('click', () => {
+        lang = lang === 'ja' ? 'en' : 'ja';
+        try {
+          localStorage.setItem('txt2jsonl_lang', lang);
+        } catch (_) {}
+        applyLanguage();
+      });
+
+      dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleFile(e.dataTransfer.files[0]);
+        }
+      });
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleFile(e.target.files[0]);
+          e.target.value = '';
+        }
+      });
+
+      sourceText.addEventListener('input', () => {
+        parseSource();
+        render();
+      });
+      userLabelsInput.addEventListener('input', () => {
+        parseSource();
+        render();
+      });
+      assistantLabelsInput.addEventListener('input', () => {
+        parseSource();
+        render();
+      });
+      fallbackMode.addEventListener('change', () => {
+        parseSource();
+        render();
+      });
+      forceUserStart.addEventListener('change', render);
+      chapterToggle.addEventListener('change', render);
+      systemPrompt.addEventListener('input', render);
+      outputMode.addEventListener('change', render);
+
+      el('sampleBtn').addEventListener('click', () => {
+        currentFileName = '';
+        fileNameEl.textContent = '';
+        sourceText.value = t('sampleText');
+        chapterMemos = {};
+        parseSource();
+        render();
+        showToast(t('toastSampleLoaded'));
+      });
+
+      el('clearBtn').addEventListener('click', () => {
+        currentFileName = '';
+        fileNameEl.textContent = '';
+        sourceText.value = '';
+        chapterMemos = {};
+        parseSource();
+        render();
+      });
+
+      el('reparseBtn').addEventListener('click', () => {
+        parseSource();
+        render();
+        showToast(t('toastReparsed'));
+      });
+
+      flipFirstBtn.addEventListener('click', () => {
+        if (messages.length > 0) {
+          messages[0].role = 'user';
+          render();
+        }
+      });
+
+      copyAllMemosBtn.addEventListener('click', () => {
+        const entries = Object.keys(chapterMemos)
+          .map(Number)
+          .sort((a, b) => a - b)
+          .filter((k) => (chapterMemos[k] || '').trim())
+          .map((k) => `## ${t('chapterLabel', k)}\n${chapterMemos[k].trim()}`);
+
+        if (entries.length === 0) {
+          showToast(t('toastNoMemos'));
+          return;
+        }
+        copyText(entries.join('\n\n'), t('toastCopiedMemos'));
+      });
+
+      copyJsonlBtn.addEventListener('click', () => {
+        if (!outputPreview.textContent) return;
+        copyText(outputPreview.textContent, t('toastCopiedJsonl'));
+      });
+
+      downloadBtn.addEventListener('click', () => {
+        const jsonl = outputPreview.textContent;
+        if (!jsonl) return;
+        const blob = new Blob([jsonl + '\n'], { type: 'application/jsonl;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'dataset.jsonl';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(t('toastDownloaded'));
+      });
+
+      applyLanguage();
+    })();
+  </script>
+</body>
+</html>
